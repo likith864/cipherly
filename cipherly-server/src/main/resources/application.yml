@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: cipherly-server
+  config:
+    # Reads KEY=value lines from a .env file in the folder you start the server from, if there is one.
+    # Real environment variables still win. .env is in .gitignore, so it never reaches Git.
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${CIPHERLY_DB_URL:jdbc:postgresql://127.0.0.1:5432/cipherly}
+    username: ${CIPHERLY_DB_USER:cipherly}
+    # No default on purpose: the server refuses to start until the password is supplied.
+    password: ${CIPHERLY_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway creates the tables; Hibernate only checks that the entities match them.
+      ddl-auto: validate
+
+cipherly:
+  jwt:
+    # No default on purpose. Generate one with: openssl rand -base64 32
+    secret: ${CIPHERLY_JWT_SECRET:}
+    access-token-ttl: 1h
+    # Each refresh swaps it for a new one, so this is how long you can stay away and still be logged in.
+    refresh-token-ttl: 7d
+
+server:
+  # Only this machine can reach the server during development.
+  address: 127.0.0.1
+  port: 8080
