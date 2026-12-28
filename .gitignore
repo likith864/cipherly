@@ -1,0 +1,17 @@
+# Build output
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Secrets and local settings
+.env
+*.local.yml
+
+# Logs
+*.log
+
+# The React web app is kept local for now.
+cipherly-web/

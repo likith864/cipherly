@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:cipherly;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""
+
+cipherly:
+  jwt:
+    # Test-only key. Never use it anywhere else.
+    secret: dGVzdC1vbmx5LWtleS10ZXN0LW9ubHkta2V5LTEyMzQ1Njc4
