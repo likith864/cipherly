@@ -3,13 +3,17 @@ package com.cipherly.client.realtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.cipherly.common.conversation.MembershipChange;
+import com.cipherly.common.conversation.MembershipEvent;
 import com.cipherly.common.message.MessageResponse;
 import com.cipherly.common.message.ReceiptUpdate;
 import com.cipherly.common.realtime.RealtimeError;
+import com.cipherly.common.todevice.ToDeviceMessage;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -70,9 +74,11 @@ class ConnectionKeeperTest {
         final AtomicInteger disconnected = new AtomicInteger();
         final AtomicInteger reconnected = new AtomicInteger();
         final AtomicInteger sessionEnded = new AtomicInteger();
+        final List<Object> received = new CopyOnWriteArrayList<>();
 
         @Override
         public void onMessage(MessageResponse message) {
+            received.add(message);
         }
 
         @Override
@@ -81,6 +87,16 @@ class ConnectionKeeperTest {
 
         @Override
         public void onError(RealtimeError error) {
+        }
+
+        @Override
+        public void onKeyShare(ToDeviceMessage share) {
+            received.add(share);
+        }
+
+        @Override
+        public void onMembershipChanged(MembershipEvent event) {
+            received.add(event);
         }
 
         @Override
@@ -166,6 +182,19 @@ class ConnectionKeeperTest {
 
         Thread.sleep(150);
         assertThat(channel.tokensUsed).containsExactly("token-1");
+    }
+
+    /** The bug this caught: key shares and membership events stopped at the wrapper, so secure chats showed "waiting for the key". */
+    @Test
+    void everythingThatArrivesIsPassedOnToTheConsole() {
+        keeper.start("token-1", listener);
+        ToDeviceMessage share = new ToDeviceMessage(1, UUID.randomUUID(), UUID.randomUUID(), "c2hhcmU=", Instant.now());
+        MembershipEvent event = new MembershipEvent(UUID.randomUUID(), List.of(UUID.randomUUID()), MembershipChange.LEFT);
+
+        channel.current.onKeyShare(share);
+        channel.current.onMembershipChanged(event);
+
+        assertThat(listener.received).containsExactly(share, event);
     }
 
     @Test

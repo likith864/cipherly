@@ -38,11 +38,13 @@ public class ConversationService {
         this.clock = clock;
     }
 
-    /** Starts a direct chat, or returns the existing one between the same two people. */
+    /** Starts a direct chat (plain or secure), or returns the existing one of that kind between the same two people. */
     @Transactional
     public DirectChatResult startDirectChat(CreateConversationRequest request, UUID requesterId) {
-        if (request.type() != ConversationType.DIRECT) {
-            throw new BusinessRuleException("Only DIRECT chats can be started here; create groups with /api/groups");
+        ConversationType type = request.type();
+        if (type != ConversationType.DIRECT && type != ConversationType.SECURE_DIRECT) {
+            throw new BusinessRuleException(
+                    "Only DIRECT or SECURE_DIRECT chats can be started here; create groups with /api/groups");
         }
         UUID participantId = request.participantId();
         if (participantId.equals(requesterId)) {
@@ -51,13 +53,13 @@ public class ConversationService {
         userService.findUser(participantId);
 
         Optional<Conversation> existing = conversationRepository.findByDirectKey(
-                Conversation.directKeyOf(requesterId, participantId));
+                Conversation.directKeyOf(type, requesterId, participantId));
         if (existing.isPresent()) {
             return new DirectChatResult(mapper.toDetails(existing.get(), requesterId), false);
         }
 
         Instant now = clock.instant();
-        Conversation conversation = conversationRepository.save(Conversation.direct(requesterId, participantId, now));
+        Conversation conversation = conversationRepository.save(Conversation.direct(type, requesterId, participantId, now));
         memberRepository.save(new ConversationMember(conversation.getId(), requesterId, MemberRole.MEMBER, now));
         memberRepository.save(new ConversationMember(conversation.getId(), participantId, MemberRole.MEMBER, now));
         return new DirectChatResult(mapper.toDetails(conversation, requesterId), true);

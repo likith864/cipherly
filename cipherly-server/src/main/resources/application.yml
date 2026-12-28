@@ -25,6 +25,6 @@ cipherly:
     refresh-token-ttl: 7d
 
 server:
-  # Only this machine can reach the server during development.
-  address: 127.0.0.1
+  # Only this machine can reach the server, unless SERVER_ADDRESS=0.0.0.0 is set (e.g. in .env) to allow the local network.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   port: 8080

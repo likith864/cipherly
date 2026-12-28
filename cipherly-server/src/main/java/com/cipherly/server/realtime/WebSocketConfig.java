@@ -37,6 +37,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         // An in-memory broker delivers to /queue/...; /user/queue/... reaches only one user's connections.
         registry.enableSimpleBroker("/queue");
         registry.setUserDestinationPrefix("/user");
+        // Deliver each user's frames in the order they were published. Otherwise a key share could
+        // arrive after the message it unlocks, which then couldn't be decrypted yet.
+        registry.setPreservePublishOrder(true);
     }
 
     /** Wraps every connection so it is closed when its access token expires. */

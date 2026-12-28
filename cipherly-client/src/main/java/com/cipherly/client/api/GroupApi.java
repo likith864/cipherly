@@ -3,6 +3,7 @@ package com.cipherly.client.api;
 import com.cipherly.common.conversation.AddMembersRequest;
 import com.cipherly.common.conversation.ChangeRoleRequest;
 import com.cipherly.common.conversation.ConversationDetails;
+import com.cipherly.common.conversation.ConversationType;
 import com.cipherly.common.conversation.CreateGroupRequest;
 import com.cipherly.common.conversation.GroupSettingsRequest;
 import com.cipherly.common.conversation.MemberRole;
@@ -17,8 +18,10 @@ public final class GroupApi {
         this.http = http;
     }
 
+    /** New groups are end-to-end encrypted: secure by default. */
     public ConversationDetails create(String name, List<UUID> memberIds) {
-        return http.post("/api/groups", new CreateGroupRequest(name, memberIds), ConversationDetails.class);
+        return http.post("/api/groups", new CreateGroupRequest(name, memberIds, ConversationType.SECURE_GROUP),
+                ConversationDetails.class);
     }
 
     public ConversationDetails addMembers(UUID groupId, List<UUID> userIds) {

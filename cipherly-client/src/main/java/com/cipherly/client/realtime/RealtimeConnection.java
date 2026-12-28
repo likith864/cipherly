@@ -1,5 +1,6 @@
 package com.cipherly.client.realtime;
 
+import com.cipherly.common.conversation.MembershipEvent;
 import com.cipherly.common.message.AckRequest;
 import com.cipherly.common.message.DeliveryStatus;
 import com.cipherly.common.message.MessageResponse;
@@ -7,6 +8,7 @@ import com.cipherly.common.message.ReceiptUpdate;
 import com.cipherly.common.message.SendMessageRequest;
 import com.cipherly.common.realtime.Destinations;
 import com.cipherly.common.realtime.RealtimeError;
+import com.cipherly.common.todevice.ToDeviceMessage;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -38,6 +40,8 @@ public final class RealtimeConnection implements LiveChannel {
         stompClient.subscribe(Destinations.MESSAGES);
         stompClient.subscribe(Destinations.RECEIPTS);
         stompClient.subscribe(Destinations.ERRORS);
+        stompClient.subscribe(Destinations.TO_DEVICE);
+        stompClient.subscribe(Destinations.MEMBERSHIP);
         open = true;
     }
 
@@ -77,6 +81,9 @@ public final class RealtimeConnection implements LiveChannel {
             case Destinations.MESSAGES -> listener.onMessage(jsonMapper.readValue(body, MessageResponse.class));
             case Destinations.RECEIPTS -> listener.onReceipt(jsonMapper.readValue(body, ReceiptUpdate.class));
             case Destinations.ERRORS -> listener.onError(jsonMapper.readValue(body, RealtimeError.class));
+            case Destinations.TO_DEVICE -> listener.onKeyShare(jsonMapper.readValue(body, ToDeviceMessage.class));
+            case Destinations.MEMBERSHIP ->
+                    listener.onMembershipChanged(jsonMapper.readValue(body, MembershipEvent.class));
             default -> {
                 // Not subscribed to anything else.
             }

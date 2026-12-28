@@ -12,3 +12,6 @@ target/
 
 # Logs
 *.log
+
+# The React web app is kept local for now.
+cipherly-web/

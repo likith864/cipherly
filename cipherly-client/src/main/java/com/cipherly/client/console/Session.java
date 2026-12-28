@@ -66,6 +66,13 @@ public final class Session {
         inbox.markRead(chat.id()); // opening shows its latest messages, so nothing in it is unread
     }
 
+    /** Newer details for the open chat, such as its members after someone joined; ignored if it's no longer open. */
+    public void refreshOpenChat(ConversationDetails chat) {
+        if (isOpen(chat.id())) {
+            this.openChat = chat;
+        }
+    }
+
     public void closeChat() {
         this.openChat = null;
     }

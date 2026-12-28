@@ -21,9 +21,10 @@ public final class ConversationApi {
         this.http = http;
     }
 
+    /** New chats are end-to-end encrypted: secure by default. */
     public ConversationDetails startDirectChat(UUID participantId) {
         return http.post("/api/conversations",
-                new CreateConversationRequest(ConversationType.DIRECT, participantId), ConversationDetails.class);
+                new CreateConversationRequest(ConversationType.SECURE_DIRECT, participantId), ConversationDetails.class);
     }
 
     public List<ConversationSummary> list() {

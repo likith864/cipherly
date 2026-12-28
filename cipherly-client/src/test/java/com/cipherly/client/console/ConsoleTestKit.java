@@ -5,10 +5,13 @@ import com.cipherly.client.api.AuthApi;
 import com.cipherly.client.api.ConversationApi;
 import com.cipherly.client.api.GroupApi;
 import com.cipherly.client.api.HttpJsonClient;
+import com.cipherly.client.api.KeysApi;
 import com.cipherly.client.api.MessageApi;
+import com.cipherly.client.api.ToDeviceApi;
 import com.cipherly.client.api.UserApi;
 import com.cipherly.client.realtime.ConnectionKeeper;
 import com.cipherly.client.realtime.RealtimeConnection;
+import com.cipherly.client.secure.SecureMessaging;
 import com.cipherly.common.user.UserSummary;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayInputStream;
@@ -20,6 +23,8 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -50,6 +55,7 @@ final class ConsoleTestKit implements AutoCloseable {
     private final CommandRegistry commands = new CommandRegistry();
     private final ChatCommands chatCommands;
     final Session session = new Session();
+    final SecureMessaging secure;
 
     /** @param typed what the user types when a command asks questions, one answer per line */
     ConsoleTestKit(String typed) {
@@ -64,13 +70,16 @@ final class ConsoleTestKit implements AutoCloseable {
         MessageApi messageApi = new MessageApi(http);
         RealtimeConnection realtime = new RealtimeConnection(serverUrl, json); // never connected: sends go over HTTP
         MessageFormatter formatter = new MessageFormatter();
-        LiveUpdates liveUpdates = new LiveUpdates(io, session, formatter, realtime, conversationApi, messageApi);
+        secure = new SecureMessaging(new KeysApi(http), new ToDeviceApi(http), json, temporaryFolder(), 1_000);
+        LiveUpdates liveUpdates = new LiveUpdates(io, session, formatter, realtime, conversationApi, messageApi,
+                secure);
 
-        chatCommands = new ChatCommands(io, session, userApi, conversationApi, messageApi, realtime, formatter);
+        chatCommands = new ChatCommands(io, session, userApi, conversationApi, messageApi, realtime, formatter,
+                secure);
         chatCommands.registerInto(commands);
         new GroupCommands(io, session, userApi, new GroupApi(http), chatCommands, formatter).registerInto(commands);
         new AccountCommands(io, session, http, new AuthApi(http), userApi, realtime,
-                new ConnectionKeeper(realtime, http), liveUpdates).registerInto(commands);
+                new ConnectionKeeper(realtime, http), liveUpdates, secure).registerInto(commands);
         new ConsoleApp(io, session, commands, chatCommands, realtime); // adds /help, /clear and /quit; not run
     }
 
@@ -88,6 +97,13 @@ final class ConsoleTestKit implements AutoCloseable {
     }
 
     void loggedIn() {
+        session.start(ME);
+    }
+
+    /** Logged in with encryption keys made and published, as /login does on a new device. */
+    void loggedInWithKeys() {
+        answer("PUT", "/api/keys/me", 200, "{}");
+        secure.unlock(ME.id(), "Password123");
         session.start(ME);
     }
 
@@ -118,6 +134,16 @@ final class ConsoleTestKit implements AutoCloseable {
     public void close() {
         io.close();
         server.stop(0);
+    }
+
+    private static Path temporaryFolder() {
+        try {
+            Path folder = Files.createTempDirectory("cipherly-keys");
+            folder.toFile().deleteOnExit();
+            return folder;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private DumbTerminal memoryTerminal(String typed) {

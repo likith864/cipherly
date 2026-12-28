@@ -1,6 +1,7 @@
 package com.cipherly.server.message;
 
 import com.cipherly.common.message.MessageResponse;
+import com.cipherly.common.message.MessageType;
 import com.cipherly.server.user.User;
 import com.cipherly.server.user.UserRepository;
 import java.util.List;
@@ -34,9 +35,13 @@ public class MessageMapper {
                 .toList();
     }
 
+    /** An ENCRYPTED message's stored content is its ciphertext, so it goes out as ciphertext, never as content. */
     private static MessageResponse toResponse(Message message, String senderUsername) {
+        boolean encrypted = message.getType() == MessageType.ENCRYPTED;
         return new MessageResponse(message.getId(), message.getNumber(), message.getConversationId(),
                 message.getClientMessageId(), message.getSenderId(), senderUsername, message.getType(),
-                message.getContent(), message.getReplyToId(), message.getReplyToNumber(), message.getCreatedAt());
+                encrypted ? null : message.getContent(), message.getReplyToId(), message.getReplyToNumber(),
+                message.getCreatedAt(), encrypted ? message.getContent() : null, message.getSessionId(),
+                message.getMessageIndex(), message.getSignature());
     }
 }

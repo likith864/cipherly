@@ -6,6 +6,15 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 
-/** The creator is added automatically as the first admin, so memberIds can be empty. */
-public record CreateGroupRequest(@NotBlank @Size(max = 100) String name, @NotNull List<@NotNull UUID> memberIds) {
+/**
+ * The creator is added automatically as the first admin, so memberIds can be empty.
+ *
+ * @param type GROUP or SECURE_GROUP; left out, it means GROUP
+ */
+public record CreateGroupRequest(@NotBlank @Size(max = 100) String name, @NotNull List<@NotNull UUID> memberIds,
+                                 ConversationType type) {
+
+    public CreateGroupRequest(String name, List<UUID> memberIds) {
+        this(name, memberIds, null);
+    }
 }

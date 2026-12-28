@@ -1,8 +1,11 @@
 package com.cipherly.server.group;
 
 import com.cipherly.common.conversation.ConversationDetails;
+import com.cipherly.common.conversation.ConversationType;
 import com.cipherly.common.conversation.CreateGroupRequest;
 import com.cipherly.common.conversation.MemberRole;
+import com.cipherly.common.conversation.MembershipChange;
+import com.cipherly.common.conversation.MembershipEvent;
 import com.cipherly.server.conversation.Conversation;
 import com.cipherly.server.conversation.ConversationAccess;
 import com.cipherly.server.conversation.ConversationMapper;
@@ -15,9 +18,11 @@ import com.cipherly.server.error.NotFoundException;
 import com.cipherly.server.user.UserService;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,17 +36,19 @@ public class GroupService {
     private final ConversationMapper mapper;
     private final UserService userService;
     private final GroupProperties properties;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public GroupService(ConversationRepository conversationRepository, ConversationMemberRepository memberRepository,
                         ConversationAccess access, ConversationMapper mapper, UserService userService,
-                        GroupProperties properties, Clock clock) {
+                        GroupProperties properties, ApplicationEventPublisher events, Clock clock) {
         this.conversationRepository = conversationRepository;
         this.memberRepository = memberRepository;
         this.access = access;
         this.mapper = mapper;
         this.userService = userService;
         this.properties = properties;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -50,11 +57,12 @@ public class GroupService {
                 .distinct()
                 .filter(userId -> !userId.equals(creatorId))
                 .toList();
+        ConversationType type = groupTypeOf(request);
         requireWithinSizeLimit(1 + memberIds.size());
         userService.requireUsersExist(memberIds);
 
         Instant now = clock.instant();
-        Conversation group = conversationRepository.save(Conversation.group(request.name().trim(), now));
+        Conversation group = conversationRepository.save(Conversation.group(type, request.name().trim(), now));
         memberRepository.save(new ConversationMember(group.getId(), creatorId, MemberRole.ADMIN, now));
         saveMembers(group.getId(), memberIds, now);
         return mapper.toDetails(group, creatorId);
@@ -72,6 +80,7 @@ public class GroupService {
         userService.requireUsersExist(newMemberIds);
 
         saveMembers(groupId, newMemberIds, clock.instant());
+        announce(groupId, newMemberIds, MembershipChange.JOINED);
         return mapper.toDetails(group, adminId);
     }
 
@@ -82,6 +91,7 @@ public class GroupService {
             throw new BusinessRuleException("Use leave to remove yourself from a group");
         }
         memberRepository.delete(findMember(groupId, memberId));
+        announce(groupId, List.of(memberId), MembershipChange.LEFT);
     }
 
     public ConversationDetails changeRole(UUID groupId, UUID memberId, MemberRole newRole, UUID adminId) {
@@ -111,6 +121,34 @@ public class GroupService {
             requireAnotherAdmin(groupId, "Promote another member to admin before leaving");
         }
         memberRepository.delete(membership);
+        announce(groupId, List.of(userId), MembershipChange.LEFT);
+    }
+
+    /**
+     * Tells the members, and anyone who just left, after the transaction commits. Secure groups
+     * depend on it: senders share their keys with people who joined and start a new session when
+     * someone leaves.
+     */
+    private void announce(UUID groupId, List<UUID> userIds, MembershipChange change) {
+        if (userIds.isEmpty()) {
+            return;
+        }
+        memberRepository.flush(); // so the member list below already reflects the change
+        List<UUID> notify = new ArrayList<>(memberRepository.findByConversationIdOrderByJoinedAt(groupId).stream()
+                .map(ConversationMember::getUserId)
+                .toList());
+        if (change == MembershipChange.LEFT) {
+            notify.addAll(userIds);
+        }
+        events.publishEvent(new MembershipChangedEvent(new MembershipEvent(groupId, userIds, change), notify));
+    }
+
+    private static ConversationType groupTypeOf(CreateGroupRequest request) {
+        ConversationType type = request.type() == null ? ConversationType.GROUP : request.type();
+        if (type != ConversationType.GROUP && type != ConversationType.SECURE_GROUP) {
+            throw new BusinessRuleException("A group's type must be GROUP or SECURE_GROUP");
+        }
+        return type;
     }
 
     private Conversation findGroup(UUID groupId) {

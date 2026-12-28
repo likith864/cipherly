@@ -1,8 +1,10 @@
 package com.cipherly.client.realtime;
 
+import com.cipherly.common.conversation.MembershipEvent;
 import com.cipherly.common.message.MessageResponse;
 import com.cipherly.common.message.ReceiptUpdate;
 import com.cipherly.common.realtime.RealtimeError;
+import com.cipherly.common.todevice.ToDeviceMessage;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -92,6 +94,16 @@ public final class ConnectionKeeper {
             @Override
             public void onError(RealtimeError error) {
                 target.onError(error);
+            }
+
+            @Override
+            public void onKeyShare(ToDeviceMessage share) {
+                target.onKeyShare(share);
+            }
+
+            @Override
+            public void onMembershipChanged(MembershipEvent event) {
+                target.onMembershipChanged(event);
             }
 
             @Override

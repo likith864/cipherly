@@ -19,6 +19,8 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "conversations")
 public class Conversation {
 
+    private static final String SECURE_DIRECT_KEY_PREFIX = "s:";
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -58,24 +60,35 @@ public class Conversation {
         this.lastActivityAt = now;
     }
 
-    public static Conversation direct(UUID firstUserId, UUID secondUserId, Instant now) {
-        return new Conversation(ConversationType.DIRECT, null, directKeyOf(firstUserId, secondUserId), now);
+    /** @param type DIRECT or SECURE_DIRECT */
+    public static Conversation direct(ConversationType type, UUID firstUserId, UUID secondUserId, Instant now) {
+        return new Conversation(type, null, directKeyOf(type, firstUserId, secondUserId), now);
     }
 
-    public static Conversation group(String name, Instant now) {
-        return new Conversation(ConversationType.GROUP, name, null, now);
+    /** @param type GROUP or SECURE_GROUP */
+    public static Conversation group(ConversationType type, String name, Instant now) {
+        return new Conversation(type, name, null, now);
     }
 
-    /** The same two users always give the same key, whichever of them starts the chat. */
-    public static String directKeyOf(UUID firstUserId, UUID secondUserId) {
-        return Stream.of(firstUserId.toString(), secondUserId.toString())
+    /**
+     * The same two users always give the same key, whichever of them starts the chat. A secure
+     * chat gets its own key, so two people can have one plain and one secure chat.
+     */
+    public static String directKeyOf(ConversationType type, UUID firstUserId, UUID secondUserId) {
+        String pair = Stream.of(firstUserId.toString(), secondUserId.toString())
                 .sorted()
                 .reduce((first, second) -> first + ":" + second)
                 .orElseThrow();
+        return type == ConversationType.SECURE_DIRECT ? SECURE_DIRECT_KEY_PREFIX + pair : pair;
     }
 
     public boolean isGroup() {
         return type == ConversationType.GROUP || type == ConversationType.SECURE_GROUP;
+    }
+
+    /** End-to-end encrypted: the server only ever sees ciphertext here. */
+    public boolean isSecure() {
+        return type == ConversationType.SECURE_DIRECT || type == ConversationType.SECURE_GROUP;
     }
 
     public void changePostingMode(boolean onlyAdminsCanPost) {

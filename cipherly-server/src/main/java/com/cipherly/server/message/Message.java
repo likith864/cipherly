@@ -53,6 +53,16 @@ public class Message {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** ENCRYPTED only: which of the sender's sessions encrypted it, and where in its ratchet. */
+    @Column(name = "session_id", length = 64)
+    private String sessionId;
+
+    @Column(name = "message_index")
+    private Long messageIndex;
+
+    @Column(length = 200)
+    private String signature;
+
     protected Message() {
     }
 
@@ -72,6 +82,13 @@ public class Message {
     public void replyTo(Message target) {
         this.replyToId = target.getId();
         this.replyToNumber = target.getNumber();
+    }
+
+    /** For ENCRYPTED messages, whose content is the ciphertext: what members need to decrypt and check it. */
+    public void encryptedWith(String sessionId, long messageIndex, String signature) {
+        this.sessionId = sessionId;
+        this.messageIndex = messageIndex;
+        this.signature = signature;
     }
 
     public boolean isIn(UUID conversationId) {
@@ -116,5 +133,17 @@ public class Message {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    public Long getMessageIndex() {
+        return messageIndex;
+    }
+
+    public String getSignature() {
+        return signature;
     }
 }

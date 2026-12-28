@@ -134,11 +134,24 @@ public final class StompClient {
                 String raw = buffer.substring(0, end).replace("\r", "").stripLeading();
                 buffer.delete(0, end + 1);
                 if (!raw.isEmpty()) {
-                    handle(StompFrame.parse(raw));
+                    handleSafely(raw);
                 }
             }
             socket.request(1);
             return null;
+        }
+
+        /**
+         * A handler that throws must not stop the connection: without this, socket.request(1)
+         * below would be skipped and nothing more would ever arrive, without any error shown.
+         */
+        private void handleSafely(String raw) {
+            try {
+                handle(StompFrame.parse(raw));
+            } catch (RuntimeException e) {
+                System.getLogger(StompClient.class.getName())
+                        .log(System.Logger.Level.WARNING, "A live update could not be handled", e);
+            }
         }
 
         @Override

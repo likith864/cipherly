@@ -1,6 +1,7 @@
 package com.cipherly.server.message;
 
 import com.cipherly.common.message.MessageResponse;
+import com.cipherly.common.message.MessageType;
 import com.cipherly.common.message.SendMessageRequest;
 import com.cipherly.server.conversation.Conversation;
 import com.cipherly.server.conversation.ConversationAccess;
@@ -63,8 +64,7 @@ public class MessageService {
         ruleEngine.check(new MessageContext(conversation,
                 memberRepository.findByConversationIdAndUserId(conversationId, senderId), senderId, request, now));
 
-        Message message = new Message(conversationId, conversation.nextMessageNumber(), senderId,
-                request.clientMessageId(), request.type(), request.content(), now);
+        Message message = newMessage(conversation, senderId, request, now);
         if (request.replyToMessageId() != null) {
             // ReplyTargetRule has already checked it exists and is in this chat.
             messageRepository.findById(request.replyToMessageId()).ifPresent(message::replyTo);
@@ -115,6 +115,18 @@ public class MessageService {
                 .sorted(Comparator.comparing(Message::getId))
                 .toList();
         return mapper.toResponses(messages);
+    }
+
+    /** ClientMessageTypeRule has already checked that the fields this type needs are there. */
+    private static Message newMessage(Conversation conversation, UUID senderId, SendMessageRequest request,
+                                      Instant now) {
+        boolean encrypted = request.type() == MessageType.ENCRYPTED;
+        Message message = new Message(conversation.getId(), conversation.nextMessageNumber(), senderId,
+                request.clientMessageId(), request.type(), encrypted ? request.ciphertext() : request.content(), now);
+        if (encrypted) {
+            message.encryptedWith(request.sessionId(), request.messageIndex(), request.signature());
+        }
+        return message;
     }
 
     /** A retry of a message that was already saved: return it again rather than saving a copy. */

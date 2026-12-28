@@ -28,6 +28,12 @@
             <artifactId>jline</artifactId>
             <version>${jline.version}</version>
         </dependency>
+        <!-- Only for HKDF, which Java 21 lacks; everything else uses the JDK's own crypto. -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
 
         <dependency>
             <groupId>org.junit.jupiter</groupId>

@@ -27,6 +27,7 @@
         <java.version>21</java.version>
         <springdoc.version>3.3.0</springdoc.version>
         <jline.version>4.7.1</jline.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
 
     <dependencyManagement>

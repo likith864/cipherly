@@ -98,6 +98,10 @@ public final class HttpJsonClient implements TokenSource {
         exchange("POST", path, body);
     }
 
+    public <T> T put(String path, Object body, Class<T> responseType) {
+        return jsonMapper.readValue(exchange("PUT", path, body), responseType);
+    }
+
     public <T> T patch(String path, Object body, Class<T> responseType) {
         return jsonMapper.readValue(exchange("PATCH", path, body), responseType);
     }

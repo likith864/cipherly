@@ -5,10 +5,10 @@ import com.cipherly.client.api.MessageApi;
 import com.cipherly.client.api.UserApi;
 import com.cipherly.client.console.ConsoleIO.Tone;
 import com.cipherly.client.realtime.RealtimeConnection;
+import com.cipherly.client.secure.SecureMessaging;
 import com.cipherly.common.conversation.ConversationDetails;
 import com.cipherly.common.conversation.ConversationSummary;
 import com.cipherly.common.message.MessageResponse;
-import com.cipherly.common.message.MessageType;
 import com.cipherly.common.message.ReceiptResponse;
 import com.cipherly.common.message.SendMessageRequest;
 import com.cipherly.common.user.UserSummary;
@@ -31,9 +31,11 @@ public final class ChatCommands {
     private final MessageApi messageApi;
     private final RealtimeConnection realtime;
     private final MessageFormatter formatter;
+    private final SecureMessaging secure;
 
     public ChatCommands(ConsoleIO io, Session session, UserApi userApi, ConversationApi conversationApi,
-                        MessageApi messageApi, RealtimeConnection realtime, MessageFormatter formatter) {
+                        MessageApi messageApi, RealtimeConnection realtime, MessageFormatter formatter,
+                        SecureMessaging secure) {
         this.io = io;
         this.session = session;
         this.userApi = userApi;
@@ -41,6 +43,7 @@ public final class ChatCommands {
         this.messageApi = messageApi;
         this.realtime = realtime;
         this.formatter = formatter;
+        this.secure = secure;
     }
 
     public void registerInto(CommandRegistry registry) {
@@ -112,7 +115,7 @@ public final class ChatCommands {
         if (newestFirst.isEmpty()) {
             io.println("  (no messages yet; type to send one)", Tone.MUTED);
         }
-        newestFirst.reversed().forEach(this::show);
+        newestFirst.reversed().stream().map(secure::reveal).forEach(this::show);
     }
 
     private void show(MessageResponse message) {
@@ -155,15 +158,17 @@ public final class ChatCommands {
                 });
     }
 
-    /** Over the live connection if there is one; the server echoes the saved message back to us. */
+    /**
+     * Encrypted first if the chat is secure. Over the live connection if there is one; the server
+     * echoes the saved message back to us.
+     */
     private void send(String text, Long replyToMessageId) {
         ConversationDetails chat = session.requireOpenChat();
-        SendMessageRequest request = new SendMessageRequest(
-                UUID.randomUUID().toString(), MessageType.TEXT, text, replyToMessageId);
+        SendMessageRequest request = secure.prepare(chat, text, replyToMessageId);
         if (realtime.isConnected()) {
             realtime.send(chat.id(), request);
         } else {
-            show(conversationApi.send(chat.id(), request));
+            show(secure.reveal(conversationApi.send(chat.id(), request)));
         }
     }
 
